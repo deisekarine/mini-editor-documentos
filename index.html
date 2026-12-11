@@ -5,12 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Meu Editor de Documentos</title>
 
-<!-- Bibliotecas para ler o arquivo .docx e exibir com formatação e imagens -->
 <script src="https://unpkg.com/jszip/dist/jszip.min.js"></script>
 <script src="https://unpkg.com/docx-preview/dist/docx-preview.min.js"></script>
 
 <style>
-* {
+*, *::before, *::after {
     box-sizing: border-box;
 }
 
@@ -26,17 +25,16 @@ body {
 
 header {
     background: #fff;
-    padding: 18px 24px;
+    padding: 16px 24px;
     box-shadow: 0 2px 8px #0001;
 }
 
 header h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: 21px;
     color: #2563eb;
 }
 
-/* Container principal dividido em esquerda e direita */
 .workspace {
     display: flex;
     gap: 20px;
@@ -45,16 +43,15 @@ header h1 {
     align-items: flex-start;
 }
 
-/* Coluna da esquerda: upload e futuros campos de edição */
 .painel-esquerdo {
-    width: 360px;
-    min-width: 300px;
+    width: 340px;
+    min-width: 290px;
     flex-shrink: 0;
 }
 
 .card {
     background: white;
-    padding: 24px;
+    padding: 22px;
     border-radius: 12px;
     box-shadow: 0 3px 15px #0001;
 }
@@ -66,7 +63,7 @@ header h1 {
 
 .upload {
     display: block;
-    padding: 18px;
+    padding: 16px;
     border: 2px dashed #2563eb;
     border-radius: 8px;
     text-align: center;
@@ -84,6 +81,16 @@ header h1 {
     display: none;
 }
 
+.opcao-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #444;
+    cursor: pointer;
+}
+
 .status {
     margin-top: 16px;
     color: #555;
@@ -92,40 +99,56 @@ header h1 {
 }
 
 .campos-futuros {
-    margin-top: 20px;
-    padding-top: 16px;
+    margin-top: 18px;
+    padding-top: 14px;
     border-top: 1px solid #e5e7eb;
     font-size: 13px;
     color: #6b7280;
 }
 
-/* Coluna da direita: documento Word renderizado */
+/* Painel direito com rolagem livre para páginas largas/altas */
 .painel-direito {
     flex: 1;
+    min-width: 0;
     background: #525659;
     border-radius: 12px;
     padding: 24px;
-    min-height: 75vh;
+    min-height: 78vh;
     overflow: auto;
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
 }
 
+/* Isola a renderização do Word para o CSS da página não bagunçar */
 #documento-preview {
     width: 100%;
-    display: flex;
-    justify-content: center;
+    all: initial;
+    display: block;
+}
+
+/* Garante que o wrapper do docx-preview fique centralizado e sem cortar */
+#documento-preview .docx-viewer-wrapper {
+    background: transparent !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 18px !important;
+}
+
+#documento-preview section.docx-viewer {
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35) !important;
+    margin: 0 auto !important;
+    max-width: 100% !important;
 }
 
 .placeholder-doc {
     background: #fff;
     color: #666;
+    font-family: Arial, sans-serif;
     padding: 48px 32px;
     border-radius: 8px;
     text-align: center;
     max-width: 520px;
-    width: 100%;
+    margin: 40px auto;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
@@ -133,23 +156,18 @@ footer {
     text-align: center;
     color: #888;
     font-size: 12px;
-    padding: 16px;
+    padding: 14px;
 }
 
-/* Em telas pequenas (celular), empilha esquerda em cima e direita embaixo */
-@media (max-width: 800px) {
+@media (max-width: 850px) {
     .workspace {
         flex-direction: column;
     }
 
-    .painel-esquerdo {
-        width: 100%;
-        min-width: 0;
-    }
-
+    .painel-esquerdo,
     .painel-direito {
         width: 100%;
-        min-height: 55vh;
+        min-width: 0;
     }
 }
 </style>
@@ -167,7 +185,7 @@ footer {
             <h2>Bem-vindo!</h2>
 
             <p>
-                Envie um documento Word (<strong>.docx</strong>) para visualizá-lo ao lado mantendo formatação e imagens.
+                Envie um documento Word (<strong>.docx</strong>) para visualizá-lo ao lado.
             </p>
 
             <label class="upload">
@@ -175,8 +193,13 @@ footer {
                 <input type="file" id="inputDocx" accept=".docx">
             </label>
 
+            <label class="opcao-check">
+                <input type="checkbox" id="quebraPaginas" checked>
+                Manter quebra de páginas exata do Word
+            </label>
+
             <div class="status" id="statusTexto">
-                Sistema inicial criado com sucesso. Aguardando arquivo .docx.
+                Aguardando arquivo .docx.
             </div>
 
             <div class="campos-futuros" id="camposEdicao">
@@ -200,15 +223,14 @@ footer {
 
 <script>
 const inputDocx = document.getElementById("inputDocx");
+const quebraPaginas = document.getElementById("quebraPaginas");
 const statusTexto = document.getElementById("statusTexto");
 const documentoPreview = document.getElementById("documento-preview");
 
-inputDocx.addEventListener("change", async function (event) {
-    const arquivo = event.target.files[0];
+let ultimoArquivo = null;
 
-    if (!arquivo) {
-        return;
-    }
+async function renderizarDocumento(arquivo) {
+    if (!arquivo) return;
 
     if (!arquivo.name.toLowerCase().endsWith(".docx")) {
         statusTexto.textContent = "Por favor, selecione um arquivo no formato .docx.";
@@ -219,7 +241,6 @@ inputDocx.addEventListener("change", async function (event) {
     documentoPreview.innerHTML = '<div class="placeholder-doc">Renderizando documento...</div>';
 
     try {
-        // Limpa o container antes de renderizar o novo arquivo
         documentoPreview.innerHTML = "";
 
         await docx.renderAsync(arquivo, documentoPreview, null, {
@@ -228,7 +249,8 @@ inputDocx.addEventListener("change", async function (event) {
             ignoreWidth: false,
             ignoreHeight: false,
             ignoreFonts: false,
-            breakPages: true,
+            breakPages: quebraPaginas.checked,
+            useBase64URL: true,
             renderHeaders: true,
             renderFooters: true,
             renderFootnotes: true,
@@ -238,8 +260,19 @@ inputDocx.addEventListener("change", async function (event) {
         statusTexto.textContent = `Arquivo carregado: ${arquivo.name}`;
     } catch (erro) {
         console.error("Erro ao renderizar .docx:", erro);
-        statusTexto.textContent = "Não foi possível abrir o arquivo .docx. Verifique se ele não está corrompido.";
-        documentoPreview.innerHTML = '<div class="placeholder-doc">Erro ao exibir o documento.</div>';
+        statusTexto.textContent = "Erro ao abrir o arquivo .docx.";
+        documentoPreview.innerHTML = '<div class="placeholder-doc">Não foi possível exibir o documento.</div>';
+    }
+}
+
+inputDocx.addEventListener("change", function (event) {
+    ultimoArquivo = event.target.files[0];
+    renderizarDocumento(ultimoArquivo);
+});
+
+quebraPaginas.addEventListener("change", function () {
+    if (ultimoArquivo) {
+        renderizarDocumento(ultimoArquivo);
     }
 });
 </script>

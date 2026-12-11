@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu Editor de Documentos</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eef1f5;
+    color: #333;
+}
+
+header {
+    background: #fff;
+    padding: 20px;
+    box-shadow: 0 2px 8px #0001;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 22px;
+    color: #2563eb;
+}
+
+main {
+    max-width: 850px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 3px 15px #0001;
+}
+
+.upload {
+    display: block;
+    padding: 18px;
+    border: 2px dashed #2563eb;
+    border-radius: 8px;
+    text-align: center;
+    cursor: pointer;
+    color: #2563eb;
+    font-weight: bold;
+}
+
+.upload input {
+    display: none;
+}
+
+.status {
+    margin-top: 20px;
+    color: #555;
+    font-size: 14px;
+}
+
+footer {
+    text-align: center;
+    color: #888;
+    font-size: 12px;
+    margin-top: 30px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Meu Editor de Documentos</h1>
+</header>
+
+<main>
+    <div class="card">
+
+        <h2>Bem-vindo!</h2>
+
+        <p>
+            Este é o início do seu editor online
+            de documentos.
+        </p>
+
+        <label class="upload">
+            📄 Selecionar documento Word
+            <input type="file" accept=".docx">
+        </label>
+
+        <div class="status">
+            Sistema inicial criado com sucesso.
+        </div>
+
+    </div>
+
+    <footer>
+        Meu Editor de Documentos
+    </footer>
+</main>
+
+</body>
+</html>

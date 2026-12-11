@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meu Editor de Documentos</title>
+<title>Editor de Documento - Nome, CPF e QR Code</title>
 
-<script src="https://unpkg.com/jszip/dist/jszip.min.js"></script>
-<script src="https://unpkg.com/docx-preview/dist/docx-preview.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
 *, *::before, *::after {
@@ -44,8 +45,8 @@ header h1 {
 }
 
 .painel-esquerdo {
-    width: 340px;
-    min-width: 290px;
+    width: 380px;
+    min-width: 310px;
     flex-shrink: 0;
 }
 
@@ -63,14 +64,14 @@ header h1 {
 
 .upload {
     display: block;
-    padding: 16px;
+    padding: 14px;
     border: 2px dashed #2563eb;
     border-radius: 8px;
     text-align: center;
     cursor: pointer;
     color: #2563eb;
     font-weight: bold;
-    transition: background 0.2s;
+    margin-bottom: 16px;
 }
 
 .upload:hover {
@@ -81,82 +82,123 @@ header h1 {
     display: none;
 }
 
-.opcao-check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 14px;
+.campo {
+    margin-bottom: 12px;
+}
+
+.campo label {
+    display: block;
     font-size: 13px;
-    color: #444;
+    font-weight: bold;
+    margin-bottom: 4px;
+    color: #374151;
+}
+
+.campo input[type="text"],
+.campo input[type="url"],
+.campo input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+.linha-coords {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.linha-duas-colunas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.ajuste-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    margin-bottom: 14px;
+}
+
+.ajuste-titulo {
+    font-size: 12px;
+    font-weight: bold;
+    color: #475569;
+    margin-bottom: 8px;
+}
+
+.btn-baixar {
+    width: 100%;
+    padding: 12px;
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
     cursor: pointer;
 }
 
+.btn-baixar:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+
+.btn-baixar:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
 .status {
-    margin-top: 16px;
+    margin-top: 12px;
+    font-size: 13px;
     color: #555;
-    font-size: 14px;
     line-height: 1.4;
 }
 
-.campos-futuros {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid #e5e7eb;
-    font-size: 13px;
-    color: #6b7280;
-}
-
-/* Painel direito com rolagem livre para páginas largas/altas */
 .painel-direito {
     flex: 1;
     min-width: 0;
     background: #525659;
     border-radius: 12px;
     padding: 24px;
-    min-height: 78vh;
+    min-height: 80vh;
     overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
 }
 
-/* Isola a renderização do Word para o CSS da página não bagunçar */
-#documento-preview {
-    width: 100%;
-    all: initial;
+.folha-wrapper {
+    background: #fff;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    line-height: 0;
+}
+
+canvas {
     display: block;
-}
-
-/* Garante que o wrapper do docx-preview fique centralizado e sem cortar */
-#documento-preview .docx-viewer-wrapper {
-    background: transparent !important;
-    padding: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    gap: 18px !important;
-}
-
-#documento-preview section.docx-viewer {
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35) !important;
-    margin: 0 auto !important;
-    max-width: 100% !important;
+    max-width: 100%;
+    height: auto;
 }
 
 .placeholder-doc {
     background: #fff;
     color: #666;
-    font-family: Arial, sans-serif;
     padding: 48px 32px;
     border-radius: 8px;
     text-align: center;
     max-width: 520px;
-    margin: 40px auto;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    line-height: 1.5;
 }
 
-footer {
-    text-align: center;
-    color: #888;
-    font-size: 12px;
-    padding: 14px;
+/* Container oculto usado para gerar a imagem do QR code */
+#qrGeradorTemporario {
+    display: none;
 }
 
 @media (max-width: 850px) {
@@ -182,98 +224,283 @@ footer {
 <div class="workspace">
     <aside class="painel-esquerdo">
         <div class="card">
-            <h2>Bem-vindo!</h2>
-
-            <p>
-                Envie um documento Word (<strong>.docx</strong>) para visualizá-lo ao lado.
-            </p>
+            <h2>Preenchimento</h2>
 
             <label class="upload">
-                📄 Selecionar documento Word
-                <input type="file" id="inputDocx" accept=".docx">
+                📄 Carregar modelo (PDF)
+                <input type="file" id="inputPdf" accept=".pdf,application/pdf">
             </label>
 
-            <label class="opcao-check">
-                <input type="checkbox" id="quebraPaginas" checked>
-                Manter quebra de páginas exata do Word
-            </label>
-
-            <div class="status" id="statusTexto">
-                Aguardando arquivo .docx.
+            <div class="campo">
+                <label for="campoNome">Nome</label>
+                <input type="text" id="campoNome" placeholder="Digite o nome completo">
             </div>
 
-            <div class="campos-futuros" id="camposEdicao">
-                Aqui adicionaremos os campos de edição na próxima etapa.
+            <div class="campo">
+                <label for="campoCpf">CPF</label>
+                <input type="text" id="campoCpf" placeholder="000.000.000-00" maxlength="14">
+            </div>
+
+            <div class="campo">
+                <label for="campoLinkQr">Link de redirecionamento (QR Code)</label>
+                <input type="url" id="campoLinkQr" placeholder="https://seusite.com/pagina">
+            </div>
+
+            <div class="ajuste-box">
+                <div class="ajuste-titulo">Posição do Nome e CPF</div>
+                <div class="linha-duas-colunas">
+                    <div class="campo">
+                        <label for="nomeX">Nome X</label>
+                        <input type="number" id="nomeX" value="120">
+                    </div>
+                    <div class="campo">
+                        <label for="nomeY">Nome Y</label>
+                        <input type="number" id="nomeY" value="500">
+                    </div>
+                </div>
+                <div class="linha-duas-colunas">
+                    <div class="campo">
+                        <label for="cpfX">CPF X</label>
+                        <input type="number" id="cpfX" value="120">
+                    </div>
+                    <div class="campo">
+                        <label for="cpfY">CPF Y</label>
+                        <input type="number" id="cpfY" value="470">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ajuste-box">
+                <div class="ajuste-titulo">QR Code de Cima e de Baixo (espelho)</div>
+                <div class="linha-coords">
+                    <div class="campo">
+                        <label for="qrCimaX">Cima X</label>
+                        <input type="number" id="qrCimaX" value="460">
+                    </div>
+                    <div class="campo">
+                        <label for="qrCimaY">Cima Y</label>
+                        <input type="number" id="qrCimaY" value="730">
+                    </div>
+                    <div class="campo">
+                        <label for="qrTamanho">Tamanho</label>
+                        <input type="number" id="qrTamanho" value="75">
+                    </div>
+                </div>
+                <div class="linha-duas-colunas">
+                    <div class="campo">
+                        <label for="qrBaixoX">Baixo X</label>
+                        <input type="number" id="qrBaixoX" value="460">
+                    </div>
+                    <div class="campo">
+                        <label for="qrBaixoY">Baixo Y</label>
+                        <input type="number" id="qrBaixoY" value="45">
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-baixar" id="btnBaixar" disabled>Baixar PDF preenchido</button>
+
+            <div class="status" id="statusTexto">
+                Envie o PDF modelo e preencha Nome, CPF e o link do QR code.
             </div>
         </div>
     </aside>
 
     <section class="painel-direito">
-        <div id="documento-preview">
-            <div class="placeholder-doc">
-                O documento Word aparecerá aqui após o upload.
-            </div>
+        <div id="areaVisualizacao" class="placeholder-doc">
+            O documento aparecerá aqui com Nome, CPF e os dois QR codes gerados na hora.
         </div>
     </section>
 </div>
 
-<footer>
-    Meu Editor de Documentos
-</footer>
+<div id="qrGeradorTemporario"></div>
 
 <script>
-const inputDocx = document.getElementById("inputDocx");
-const quebraPaginas = document.getElementById("quebraPaginas");
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const inputPdf = document.getElementById("inputPdf");
+const campoNome = document.getElementById("campoNome");
+const campoCpf = document.getElementById("campoCpf");
+const campoLinkQr = document.getElementById("campoLinkQr");
+
+const nomeX = document.getElementById("nomeX");
+const nomeY = document.getElementById("nomeY");
+const cpfX = document.getElementById("cpfX");
+const cpfY = document.getElementById("cpfY");
+
+const qrCimaX = document.getElementById("qrCimaX");
+const qrCimaY = document.getElementById("qrCimaY");
+const qrBaixoX = document.getElementById("qrBaixoX");
+const qrBaixoY = document.getElementById("qrBaixoY");
+const qrTamanho = document.getElementById("qrTamanho");
+
+const btnBaixar = document.getElementById("btnBaixar");
 const statusTexto = document.getElementById("statusTexto");
-const documentoPreview = document.getElementById("documento-preview");
+const areaVisualizacao = document.getElementById("areaVisualizacao");
+const qrGeradorTemporario = document.getElementById("qrGeradorTemporario");
 
-let ultimoArquivo = null;
+let bytesOriginaisPdf = null;
+let bytesPreenchidosPdf = null;
 
-async function renderizarDocumento(arquivo) {
-    if (!arquivo) return;
+function formatarCpf(valor) {
+    const digitos = valor.replace(/\D/g, "").slice(0, 11);
+    return digitos
+        .replace(/(\d{3})(\d)/, "$1.$2")
+        .replace(/(\d{3})(\d)/, "$1.$2")
+        .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+}
 
-    if (!arquivo.name.toLowerCase().endsWith(".docx")) {
-        statusTexto.textContent = "Por favor, selecione um arquivo no formato .docx.";
-        return;
+function gerarImagemQrDataUrl(texto, pixels) {
+    qrGeradorTemporario.innerHTML = "";
+    new QRCode(qrGeradorTemporario, {
+        text: texto,
+        width: pixels,
+        height: pixels,
+        correctLevel: QRCode.CorrectLevel.M
+    });
+
+    const canvasQr = qrGeradorTemporario.querySelector("canvas");
+    if (canvasQr) {
+        return canvasQr.toDataURL("image/png");
     }
 
-    statusTexto.textContent = `Carregando "${arquivo.name}"...`;
-    documentoPreview.innerHTML = '<div class="placeholder-doc">Renderizando documento...</div>';
+    const imgQr = qrGeradorTemporario.querySelector("img");
+    return imgQr ? imgQr.src : null;
+}
+
+async function gerarPdfPreenchido() {
+    if (!bytesOriginaisPdf) return null;
+
+    const { PDFDocument, StandardFonts, rgb } = PDFLib;
+    const pdfDoc = await PDFDocument.load(bytesOriginaisPdf);
+    const fonte = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const primeiraPagina = pdfDoc.getPages()[0];
+
+    const textoNome = campoNome.value.trim();
+    const textoCpf = campoCpf.value.trim();
+    const linkQr = campoLinkQr.value.trim();
+
+    if (textoNome) {
+        primeiraPagina.drawText(textoNome, {
+            x: Number(nomeX.value) || 0,
+            y: Number(nomeY.value) || 0,
+            size: 12,
+            font: fonte,
+            color: rgb(0, 0, 0)
+        });
+    }
+
+    if (textoCpf) {
+        primeiraPagina.drawText(textoCpf, {
+            x: Number(cpfX.value) || 0,
+            y: Number(cpfY.value) || 0,
+            size: 12,
+            font: fonte,
+            color: rgb(0, 0, 0)
+        });
+    }
+
+    if (linkQr) {
+        const tamanho = Math.max(20, Number(qrTamanho.value) || 75);
+        const qrDataUrl = gerarImagemQrDataUrl(linkQr, tamanho * 3);
+
+        if (qrDataUrl) {
+            const imagemQr = await pdfDoc.embedPng(qrDataUrl);
+
+            // QR code de cima
+            primeiraPagina.drawImage(imagemQr, {
+                x: Number(qrCimaX.value) || 0,
+                y: Number(qrCimaY.value) || 0,
+                width: tamanho,
+                height: tamanho
+            });
+
+            // QR code de baixo (cópia espelhada do mesmo link)
+            primeiraPagina.drawImage(imagemQr, {
+                x: Number(qrBaixoX.value) || 0,
+                y: Number(qrBaixoY.value) || 0,
+                width: tamanho,
+                height: tamanho
+            });
+        }
+    }
+
+    return await pdfDoc.save();
+}
+
+async function renderizarVisualizacao() {
+    if (!bytesOriginaisPdf) return;
 
     try {
-        documentoPreview.innerHTML = "";
+        bytesPreenchidosPdf = await gerarPdfPreenchido();
+        const task = pdfjsLib.getDocument({ data: bytesPreenchidosPdf.slice() });
+        const pdf = await task.promise;
+        const pagina = await pdf.getPage(1);
 
-        await docx.renderAsync(arquivo, documentoPreview, null, {
-            className: "docx-viewer",
-            inWrapper: true,
-            ignoreWidth: false,
-            ignoreHeight: false,
-            ignoreFonts: false,
-            breakPages: quebraPaginas.checked,
-            useBase64URL: true,
-            renderHeaders: true,
-            renderFooters: true,
-            renderFootnotes: true,
-            renderEndnotes: true
-        });
+        const viewport = pagina.getViewport({ scale: 1.35 });
+        const wrapper = document.createElement("div");
+        wrapper.className = "folha-wrapper";
 
-        statusTexto.textContent = `Arquivo carregado: ${arquivo.name}`;
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        const ctx = canvas.getContext("2d");
+        await pagina.render({ canvasContext: ctx, viewport }).promise;
+
+        wrapper.appendChild(canvas);
+        areaVisualizacao.className = "";
+        areaVisualizacao.innerHTML = "";
+        areaVisualizacao.appendChild(wrapper);
+        btnBaixar.disabled = false;
     } catch (erro) {
-        console.error("Erro ao renderizar .docx:", erro);
-        statusTexto.textContent = "Erro ao abrir o arquivo .docx.";
-        documentoPreview.innerHTML = '<div class="placeholder-doc">Não foi possível exibir o documento.</div>';
+        console.error(erro);
+        statusTexto.textContent = "Erro ao renderizar o PDF com o QR code.";
     }
 }
 
-inputDocx.addEventListener("change", function (event) {
-    ultimoArquivo = event.target.files[0];
-    renderizarDocumento(ultimoArquivo);
+inputPdf.addEventListener("change", async (e) => {
+    const arquivo = e.target.files[0];
+    if (!arquivo) return;
+
+    statusTexto.textContent = `Carregando "${arquivo.name}"...`;
+    const buffer = await arquivo.arrayBuffer();
+    bytesOriginaisPdf = new Uint8Array(buffer);
+    await renderizarVisualizacao();
+    statusTexto.textContent = `Modelo carregado: ${arquivo.name}. Preencha os campos e ajuste as posições.`;
 });
 
-quebraPaginas.addEventListener("change", function () {
-    if (ultimoArquivo) {
-        renderizarDocumento(ultimoArquivo);
-    }
+campoCpf.addEventListener("input", () => {
+    campoCpf.value = formatarCpf(campoCpf.value);
+    renderizarVisualizacao();
+});
+
+[
+    campoNome,
+    campoLinkQr,
+    nomeX,
+    nomeY,
+    cpfX,
+    cpfY,
+    qrCimaX,
+    qrCimaY,
+    qrBaixoX,
+    qrBaixoY,
+    qrTamanho
+].forEach((el) => {
+    el.addEventListener("input", renderizarVisualizacao);
+});
+
+btnBaixar.addEventListener("click", () => {
+    if (!bytesPreenchidosPdf) return;
+    const blob = new Blob([bytesPreenchidosPdf], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "documento-preenchido.pdf";
+    a.click();
+    URL.revokeObjectURL(url);
 });
 </script>
 

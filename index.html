@@ -1,10 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Meu Editor de Documentos</title>
+
+<!-- Bibliotecas para ler o arquivo .docx e exibir com formatação e imagens -->
+<script src="https://unpkg.com/jszip/dist/jszip.min.js"></script>
+<script src="https://unpkg.com/docx-preview/dist/docx-preview.min.js"></script>
 
 <style>
 * {
@@ -16,11 +19,14 @@ body {
     font-family: Arial, sans-serif;
     background: #eef1f5;
     color: #333;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 
 header {
     background: #fff;
-    padding: 20px;
+    padding: 18px 24px;
     box-shadow: 0 2px 8px #0001;
 }
 
@@ -30,17 +36,32 @@ header h1 {
     color: #2563eb;
 }
 
-main {
-    max-width: 850px;
-    margin: 40px auto;
+/* Container principal dividido em esquerda e direita */
+.workspace {
+    display: flex;
+    gap: 20px;
     padding: 20px;
+    flex: 1;
+    align-items: flex-start;
+}
+
+/* Coluna da esquerda: upload e futuros campos de edição */
+.painel-esquerdo {
+    width: 360px;
+    min-width: 300px;
+    flex-shrink: 0;
 }
 
 .card {
     background: white;
-    padding: 30px;
+    padding: 24px;
     border-radius: 12px;
     box-shadow: 0 3px 15px #0001;
+}
+
+.card h2 {
+    margin-top: 0;
+    font-size: 18px;
 }
 
 .upload {
@@ -52,6 +73,11 @@ main {
     cursor: pointer;
     color: #2563eb;
     font-weight: bold;
+    transition: background 0.2s;
+}
+
+.upload:hover {
+    background: #eff6ff;
 }
 
 .upload input {
@@ -59,16 +85,72 @@ main {
 }
 
 .status {
-    margin-top: 20px;
+    margin-top: 16px;
     color: #555;
     font-size: 14px;
+    line-height: 1.4;
+}
+
+.campos-futuros {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e7eb;
+    font-size: 13px;
+    color: #6b7280;
+}
+
+/* Coluna da direita: documento Word renderizado */
+.painel-direito {
+    flex: 1;
+    background: #525659;
+    border-radius: 12px;
+    padding: 24px;
+    min-height: 75vh;
+    overflow: auto;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+}
+
+#documento-preview {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+.placeholder-doc {
+    background: #fff;
+    color: #666;
+    padding: 48px 32px;
+    border-radius: 8px;
+    text-align: center;
+    max-width: 520px;
+    width: 100%;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
 footer {
     text-align: center;
     color: #888;
     font-size: 12px;
-    margin-top: 30px;
+    padding: 16px;
+}
+
+/* Em telas pequenas (celular), empilha esquerda em cima e direita embaixo */
+@media (max-width: 800px) {
+    .workspace {
+        flex-direction: column;
+    }
+
+    .painel-esquerdo {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .painel-direito {
+        width: 100%;
+        min-height: 55vh;
+    }
 }
 </style>
 </head>
@@ -79,31 +161,88 @@ footer {
     <h1>Meu Editor de Documentos</h1>
 </header>
 
-<main>
-    <div class="card">
+<div class="workspace">
+    <aside class="painel-esquerdo">
+        <div class="card">
+            <h2>Bem-vindo!</h2>
 
-        <h2>Bem-vindo!</h2>
+            <p>
+                Envie um documento Word (<strong>.docx</strong>) para visualizá-lo ao lado mantendo formatação e imagens.
+            </p>
 
-        <p>
-            Este é o início do seu editor online
-            de documentos.
-        </p>
+            <label class="upload">
+                📄 Selecionar documento Word
+                <input type="file" id="inputDocx" accept=".docx">
+            </label>
 
-        <label class="upload">
-            📄 Selecionar documento Word
-            <input type="file" accept=".docx">
-        </label>
+            <div class="status" id="statusTexto">
+                Sistema inicial criado com sucesso. Aguardando arquivo .docx.
+            </div>
 
-        <div class="status">
-            Sistema inicial criado com sucesso.
+            <div class="campos-futuros" id="camposEdicao">
+                Aqui adicionaremos os campos de edição na próxima etapa.
+            </div>
         </div>
+    </aside>
 
-    </div>
+    <section class="painel-direito">
+        <div id="documento-preview">
+            <div class="placeholder-doc">
+                O documento Word aparecerá aqui após o upload.
+            </div>
+        </div>
+    </section>
+</div>
 
-    <footer>
-        Meu Editor de Documentos
-    </footer>
-</main>
+<footer>
+    Meu Editor de Documentos
+</footer>
+
+<script>
+const inputDocx = document.getElementById("inputDocx");
+const statusTexto = document.getElementById("statusTexto");
+const documentoPreview = document.getElementById("documento-preview");
+
+inputDocx.addEventListener("change", async function (event) {
+    const arquivo = event.target.files[0];
+
+    if (!arquivo) {
+        return;
+    }
+
+    if (!arquivo.name.toLowerCase().endsWith(".docx")) {
+        statusTexto.textContent = "Por favor, selecione um arquivo no formato .docx.";
+        return;
+    }
+
+    statusTexto.textContent = `Carregando "${arquivo.name}"...`;
+    documentoPreview.innerHTML = '<div class="placeholder-doc">Renderizando documento...</div>';
+
+    try {
+        // Limpa o container antes de renderizar o novo arquivo
+        documentoPreview.innerHTML = "";
+
+        await docx.renderAsync(arquivo, documentoPreview, null, {
+            className: "docx-viewer",
+            inWrapper: true,
+            ignoreWidth: false,
+            ignoreHeight: false,
+            ignoreFonts: false,
+            breakPages: true,
+            renderHeaders: true,
+            renderFooters: true,
+            renderFootnotes: true,
+            renderEndnotes: true
+        });
+
+        statusTexto.textContent = `Arquivo carregado: ${arquivo.name}`;
+    } catch (erro) {
+        console.error("Erro ao renderizar .docx:", erro);
+        statusTexto.textContent = "Não foi possível abrir o arquivo .docx. Verifique se ele não está corrompido.";
+        documentoPreview.innerHTML = '<div class="placeholder-doc">Erro ao exibir o documento.</div>';
+    }
+});
+</script>
 
 </body>
 </html>
